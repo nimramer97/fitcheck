@@ -267,16 +267,22 @@ window.FitCheckPhotoMeasure = (() => {
     els.applyBtn.addEventListener('click', () => {
       const { lengthCm, widthCm } = getMeasuredDimensionsCm();
       if (!lengthCm || !widthCm) return;
-      if (onApplyCallback) {
-        onApplyCallback({
-          lengthCm,
-          widthCm,
-          unit: els.unitSelect.value,
-          name: (els.furnName.value || '').trim() || 'Measured Item',
-          category: els.furnCategory.value || 'Other',
-        });
-      }
+      const payload = {
+        lengthCm,
+        widthCm,
+        unit: els.unitSelect.value,
+        name: (els.furnName.value || '').trim() || 'Measured Item',
+        category: els.furnCategory.value || 'Other',
+      };
+      const cb = onApplyCallback;
       close();
+      if (cb) {
+        try {
+          cb(payload);
+        } catch (err) {
+          console.error('Photo measure apply error:', err);
+        }
+      }
     });
   }
 
