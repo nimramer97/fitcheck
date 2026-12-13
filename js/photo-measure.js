@@ -1,6 +1,6 @@
 /**
- * FitCheck Photo Measurement Tool
- * Upload a photo -> Calibrate using a known reference length -> Measure Length & Width in 2D.
+ * FitCheck Photo Measurement Tool (1-Step Direct Mode)
+ * Upload a photo -> Drag ONE box over the room or furniture -> Apply directly to 2D.
  */
 window.FitCheckPhotoMeasure = (() => {
   const U = window.FitCheckUnits;
@@ -8,17 +8,12 @@ window.FitCheckPhotoMeasure = (() => {
   let canvas = null;
   let ctx = null;
   let img = null;
-  let activeStep = 'calib'; // 'calib' | 'length' | 'width'
   let drawing = false;
   let mode = 'room'; // 'room' | 'furniture'
   let onApplyCallback = null;
 
-  const lines = {
-    calib: null,  // { x1, y1, x2, y2 } in image-natural pixels
-    length: null,
-    width: null,
-  };
-
+  // Single selection box in natural image pixels: { x1, y1, x2, y2 }
+  let box = null;
   let drawRect = { x: 0, y: 0, w: 1, h: 1, scale: 1 };
 
   const els = {};
@@ -27,16 +22,15 @@ window.FitCheckPhotoMeasure = (() => {
     els.modal = document.getElementById('photoMeasureModal');
     els.title = document.getElementById('photoMeasureTitle');
     els.fileInput = document.getElementById('photoFileInput');
+    els.cameraInput = document.getElementById('pmCameraInput');
+    els.libraryInput = document.getElementById('pmLibraryInput');
+    els.takePhotoBtn = document.getElementById('pmTakePhotoBtn');
+    els.photoLibraryBtn = document.getElementById('pmPhotoLibraryBtn');
+    els.chooseFileBtn = document.getElementById('pmChooseFileBtn');
     els.canvas = document.getElementById('photoMeasureCanvas');
     els.placeholder = document.getElementById('photoCanvasPlaceholder');
-    els.stepBtns = {
-      calib: document.getElementById('pmStepCalibBtn'),
-      length: document.getElementById('pmStepLengthBtn'),
-      width: document.getElementById('pmStepWidthBtn'),
-    };
-    els.stepHint = document.getElementById('pmStepHint');
-    els.refValue = document.getElementById('pmRefValueInput');
-    els.refUnit = document.getElementById('pmRefUnitSelect');
+    els.framingSelect = document.getElementById('pmFramingSelect');
+    els.unitSelect = document.getElementById('pmRefUnitSelect');
     els.furnitureFields = document.getElementById('pmFurnitureFields');
     els.furnName = document.getElementById('pmFurnNameInput');
     els.furnCategory = document.getElementById('pmFurnCategorySelect');
@@ -44,48 +38,32 @@ window.FitCheckPhotoMeasure = (() => {
     els.resultWidth = document.getElementById('pmResultWidth');
     els.applyBtn = document.getElementById('pmApplyBtn');
     els.closeBtn = document.getElementById('pmCloseBtn');
-    els.clearLinesBtn = document.getElementById('pmClearLinesBtn');
+    els.clearBtn = document.getElementById('pmClearLinesBtn');
   }
 
-  function linePxLength(line) {
-    if (!line) return 0;
-    return Math.hypot(line.x2 - line.x1, line.y2 - line.y1);
-  }
-
+  /**
+   * Estimates cm per pixel from the full photo framing preset (no manual calibration step needed).
+   */
   function getCmPerPixel() {
-    const px = linePxLength(lines.calib);
-    const refVal = parseFloat(els.refValue.value);
-    if (!px || !refVal || refVal <= 0) return null;
-    const refCm = U.toCm(refVal, els.refUnit.value);
-    return refCm / px;
+    if (!img) return null;
+    const presetWidthCm = Number(els.framingSelect.value) || 300;
+    return presetWidthCm / img.width;
   }
 
   function getMeasuredDimensionsCm() {
     const cmPerPx = getCmPerPixel();
-    if (!cmPerPx) return { lengthCm: null, widthCm: null };
-    const lPx = linePxLength(lines.length);
-    const wPx = linePxLength(lines.width);
+    if (!cmPerPx || !box) return { lengthCm: null, widthCm: null };
+    const pxW = Math.abs(box.x2 - box.x1);
+    const pxH = Math.abs(box.y2 - box.y1);
+    if (pxW < 8 || pxH < 8) return { lengthCm: null, widthCm: null };
     return {
-      lengthCm: lPx > 0 ? Number((lPx * cmPerPx).toFixed(1)) : null,
-      widthCm: wPx > 0 ? Number((wPx * cmPerPx).toFixed(1)) : null,
+      lengthCm: Number(Math.max(15, pxW * cmPerPx).toFixed(1)),
+      widthCm: Number(Math.max(15, pxH * cmPerPx).toFixed(1)),
     };
-  }
-
-  function setStep(step) {
-    activeStep = step;
-    Object.entries(els.stepBtns).forEach(([k, btn]) => {
-      btn.classList.toggle('active', k === step);
-    });
-    const hints = {
-      calib: 'Step 1: Drag a line across a known object in the photo (e.g., a door = 90 cm or 3 ft) and enter its size below.',
-      length: 'Step 2: Drag a line across the Length you want to measure.',
-      width: 'Step 3: Drag a line across the Width you want to measure.',
-    };
-    els.stepHint.textContent = hints[step];
   }
 
   function updateReadout() {
-    const unit = els.refUnit.value;
+    const unit = els.unitSelect.value;
     const { lengthCm, widthCm } = getMeasuredDimensionsCm();
     els.resultLength.textContent = lengthCm
       ? `${U.formatLength(lengthCm, unit)} (${Math.round(lengthCm)} cm)`
@@ -97,9 +75,9 @@ window.FitCheckPhotoMeasure = (() => {
   }
 
   function computeDrawRect() {
+    if (!img) return;
     const cw = canvas.width;
     const ch = canvas.height;
-    if (!img) return;
     const scale = Math.min(cw / img.width, ch / img.height);
     const w = img.width * scale;
     const h = img.height * scale;
@@ -129,42 +107,6 @@ window.FitCheckPhotoMeasure = (() => {
     };
   }
 
-  function drawLineOverlay(line, color, label) {
-    if (!line) return;
-    const p1 = imageToCanvasPt(line.x1, line.y1);
-    const p2 = imageToCanvasPt(line.x2, line.y2);
-
-    ctx.save();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(p1.x, p1.y);
-    ctx.lineTo(p2.x, p2.y);
-    ctx.stroke();
-
-    [p1, p2].forEach((p) => {
-      ctx.fillStyle = '#fff';
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    });
-
-    if (label) {
-      const mx = (p1.x + p2.x) / 2;
-      const my = (p1.y + p2.y) / 2;
-      ctx.font = '600 12px Inter, Segoe UI, sans-serif';
-      const tw = ctx.measureText(label).width + 12;
-      ctx.fillStyle = 'rgba(58, 38, 34, 0.88)';
-      ctx.fillRect(mx - tw / 2, my - 22, tw, 20);
-      ctx.fillStyle = '#fff';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(label, mx, my - 12);
-    }
-    ctx.restore();
-  }
-
   function render() {
     if (!ctx) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -172,31 +114,56 @@ window.FitCheckPhotoMeasure = (() => {
     computeDrawRect();
     ctx.drawImage(img, drawRect.x, drawRect.y, drawRect.w, drawRect.h);
 
-    const unit = els.refUnit.value;
-    const cmPerPx = getCmPerPixel();
+    if (!box) return;
+    const p1 = imageToCanvasPt(Math.min(box.x1, box.x2), Math.min(box.y1, box.y2));
+    const p2 = imageToCanvasPt(Math.max(box.x1, box.x2), Math.max(box.y1, box.y2));
+    const w = p2.x - p1.x;
+    const h = p2.y - p1.y;
 
-    if (lines.calib) {
-      const refVal = parseFloat(els.refValue.value);
-      const lbl = refVal > 0 ? `Ref: ${refVal} ${unit}` : 'Ref';
-      drawLineOverlay(lines.calib, '#d97706', lbl);
+    ctx.save();
+    ctx.fillStyle = 'rgba(201, 110, 132, 0.22)';
+    ctx.fillRect(p1.x, p1.y, w, h);
+    ctx.strokeStyle = '#c96e84';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(p1.x, p1.y, w, h);
+
+    // Corner handles
+    ctx.fillStyle = '#fff';
+    [
+      [p1.x, p1.y],
+      [p2.x, p1.y],
+      [p1.x, p2.y],
+      [p2.x, p2.y],
+    ].forEach(([cx, cy]) => {
+      ctx.beginPath();
+      ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
+
+    const { lengthCm, widthCm } = getMeasuredDimensionsCm();
+    if (lengthCm && widthCm) {
+      const unit = els.unitSelect.value;
+      const label = `${U.formatLength(lengthCm, unit)} × ${U.formatLength(widthCm, unit)}`;
+      ctx.font = '600 12px Inter, Segoe UI, sans-serif';
+      const tw = ctx.measureText(label).width + 14;
+      const lx = p1.x + w / 2;
+      const ly = Math.max(14, p1.y - 14);
+      ctx.fillStyle = 'rgba(58, 38, 34, 0.9)';
+      ctx.fillRect(lx - tw / 2, ly - 11, tw, 22);
+      ctx.fillStyle = '#fff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, lx, ly);
     }
-    if (lines.length) {
-      const lenCm = cmPerPx ? linePxLength(lines.length) * cmPerPx : null;
-      const lbl = lenCm ? `L: ${U.formatLength(lenCm, unit)}` : 'Length';
-      drawLineOverlay(lines.length, '#c96e84', lbl);
-    }
-    if (lines.width) {
-      const widCm = cmPerPx ? linePxLength(lines.width) * cmPerPx : null;
-      const lbl = widCm ? `W: ${U.formatLength(widCm, unit)}` : 'Width';
-      drawLineOverlay(lines.width, '#2e6f40', lbl);
-    }
+    ctx.restore();
   }
 
   function handlePointerDown(e) {
     if (!img) return;
     const pt = clientToImagePt(e.clientX, e.clientY);
     drawing = true;
-    lines[activeStep] = { x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y };
+    box = { x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y };
     if (canvas.setPointerCapture && e.pointerId !== undefined) {
       try { canvas.setPointerCapture(e.pointerId); } catch {}
     }
@@ -205,35 +172,28 @@ window.FitCheckPhotoMeasure = (() => {
   }
 
   function handlePointerMove(e) {
-    if (!drawing || !img) return;
+    if (!drawing || !img || !box) return;
     const pt = clientToImagePt(e.clientX, e.clientY);
-    lines[activeStep].x2 = pt.x;
-    lines[activeStep].y2 = pt.y;
+    box.x2 = pt.x;
+    box.y2 = pt.y;
     render();
     updateReadout();
   }
 
   function handlePointerUp() {
-    if (!drawing) return;
     drawing = false;
-    // Auto-advance to the next step for smooth UX
-    if (activeStep === 'calib' && linePxLength(lines.calib) > 8 && !lines.length) {
-      setStep('length');
-    } else if (activeStep === 'length' && linePxLength(lines.length) > 8 && !lines.width) {
-      setStep('width');
-    }
   }
 
   function open(openMode, defaultUnit, callback) {
     mode = openMode;
     onApplyCallback = callback;
-    els.refUnit.value = defaultUnit || 'ft';
+    els.unitSelect.value = defaultUnit || 'ft';
+    els.framingSelect.value = mode === 'room' ? '400' : '220';
     els.title.textContent =
-      mode === 'room' ? 'Measure Room from Photograph' : 'Measure Furniture from Photograph';
+      mode === 'room' ? 'Measure Room from Photo' : 'Measure Furniture from Photo';
     els.furnitureFields.hidden = mode !== 'furniture';
     els.applyBtn.textContent =
       mode === 'room' ? 'Use Room Dimensions' : 'Add to 2D Room';
-    setStep('calib');
     updateReadout();
     els.modal.hidden = false;
     render();
@@ -243,50 +203,56 @@ window.FitCheckPhotoMeasure = (() => {
     els.modal.hidden = true;
   }
 
+  function handleImageFile(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const loaded = new Image();
+      loaded.onload = () => {
+        img = loaded;
+        // Auto-place an initial box covering 60% of the photo so user gets instant dimensions
+        box = {
+          x1: img.width * 0.2,
+          y1: img.height * 0.2,
+          x2: img.width * 0.8,
+          y2: img.height * 0.8,
+        };
+        els.placeholder.hidden = true;
+        render();
+        updateReadout();
+      };
+      loaded.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  }
+
   function init() {
     cacheElements();
     canvas = els.canvas;
     ctx = canvas.getContext('2d');
 
-    els.fileInput.addEventListener('change', (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        const loaded = new Image();
-        loaded.onload = () => {
-          img = loaded;
-          lines.calib = null;
-          lines.length = null;
-          lines.width = null;
-          els.placeholder.hidden = true;
-          setStep('calib');
-          render();
-          updateReadout();
-        };
-        loaded.src = ev.target.result;
-      };
-      reader.readAsDataURL(file);
-    });
+    els.takePhotoBtn.addEventListener('click', () => els.cameraInput.click());
+    els.photoLibraryBtn.addEventListener('click', () => els.libraryInput.click());
+    els.chooseFileBtn.addEventListener('click', () => els.fileInput.click());
 
-    Object.entries(els.stepBtns).forEach(([k, btn]) => {
-      btn.addEventListener('click', () => setStep(k));
-    });
+    els.cameraInput.addEventListener('change', handleImageFile);
+    els.libraryInput.addEventListener('change', handleImageFile);
+    els.fileInput.addEventListener('change', handleImageFile);
 
-    els.refValue.addEventListener('input', () => {
-      render();
-      updateReadout();
-    });
-    els.refUnit.addEventListener('change', () => {
+    els.framingSelect.addEventListener('change', () => {
       render();
       updateReadout();
     });
 
-    els.clearLinesBtn.addEventListener('click', () => {
-      lines.calib = null;
-      lines.length = null;
-      lines.width = null;
-      setStep('calib');
+    els.unitSelect.addEventListener('change', () => {
+      render();
+      updateReadout();
+    });
+
+    els.clearBtn.addEventListener('click', () => {
+      box = null;
       render();
       updateReadout();
     });
@@ -305,7 +271,7 @@ window.FitCheckPhotoMeasure = (() => {
         onApplyCallback({
           lengthCm,
           widthCm,
-          unit: els.refUnit.value,
+          unit: els.unitSelect.value,
           name: (els.furnName.value || '').trim() || 'Measured Item',
           category: els.furnCategory.value || 'Other',
         });

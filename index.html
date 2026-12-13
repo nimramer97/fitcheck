@@ -399,17 +399,19 @@
       <h3 id="photoMeasureTitle">Measure from Photograph</h3>
 
       <div class="pm-toolbar">
-        <input id="photoFileInput" type="file" accept="image/*" />
-        <div class="pm-steps">
-          <button id="pmStepCalibBtn" class="cat-tab active" type="button">1. Reference</button>
-          <button id="pmStepLengthBtn" class="cat-tab" type="button">2. Length</button>
-          <button id="pmStepWidthBtn" class="cat-tab" type="button">3. Width</button>
-          <button id="pmClearLinesBtn" class="btn btn-ghost btn-xs" type="button">Clear Lines</button>
+        <div class="pm-upload-actions">
+          <button id="pmTakePhotoBtn" class="btn btn-primary btn-sm" type="button">Take Photo</button>
+          <button id="pmPhotoLibraryBtn" class="btn btn-secondary btn-sm" type="button">Photo Library</button>
+          <button id="pmChooseFileBtn" class="btn btn-secondary btn-sm" type="button">Choose from Files</button>
+          <input id="pmCameraInput" type="file" accept="image/*" capture="environment" hidden />
+          <input id="pmLibraryInput" type="file" accept="image/*" hidden />
+          <input id="photoFileInput" type="file" accept="image/*,.jpg,.jpeg,.png,.webp,.heic" hidden />
         </div>
+        <button id="pmClearLinesBtn" class="btn btn-ghost btn-xs" type="button">Reset Box</button>
       </div>
 
-      <p id="pmStepHint" class="pm-hint">
-        Step 1: Drag a line across a known object in the photo (e.g., a door = 90 cm or 3 ft) and enter its size below.
+      <p class="pm-hint">
+        Upload a photo and drag a box over your room or furniture — FitCheck measures it in 2D automatically.
       </p>
 
       <div class="pm-canvas-wrap">
@@ -421,8 +423,13 @@
 
       <div class="pm-controls-grid">
         <div class="form-group">
-          <label for="pmRefValueInput">Known Reference Size</label>
-          <input id="pmRefValueInput" type="number" step="0.1" min="0.1" value="3" />
+          <label for="pmFramingSelect">Photo Distance</label>
+          <select id="pmFramingSelect">
+            <option value="160">Close-up (~5 ft wide)</option>
+            <option value="220" selected>Furniture Shot (~7 ft wide)</option>
+            <option value="400">Room View (~13 ft wide)</option>
+            <option value="600">Wide Room (~20 ft wide)</option>
+          </select>
         </div>
         <div class="form-group">
           <label for="pmRefUnitSelect">Unit</label>
