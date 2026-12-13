@@ -672,6 +672,39 @@ window.FitCheckApp = (() => {
       e.target.reset();
     });
 
+    // Photo Measurement triggers
+    document.getElementById('measureRoomPhotoBtn').addEventListener('click', () => {
+      const unit = els.roomUnitSelect.value || 'ft';
+      window.FitCheckPhotoMeasure.open('room', unit, ({ lengthCm, widthCm, unit: mUnit }) => {
+        els.roomUnitSelect.value = mUnit;
+        els.roomLengthInput.value = Number(U.fromCm(lengthCm, mUnit).toFixed(2));
+        els.roomWidthInput.value = Number(U.fromCm(widthCm, mUnit).toFixed(2));
+        updateCreatePreview();
+        showToast('Room dimensions applied from photo!');
+      });
+    });
+
+    document.getElementById('measureFurnPhotoBtn').addEventListener('click', () => {
+      if (!currentProject) return;
+      const unit = currentProject.unit || 'ft';
+      window.FitCheckPhotoMeasure.open('furniture', unit, ({ lengthCm, widthCm, name, category }) => {
+        addFurnitureInstance(
+          {
+            id: 'photo-measured',
+            name,
+            category,
+            lengthCm,
+            widthCm,
+            color: '#f5dbe2',
+            style: 'table',
+          },
+          20,
+          20
+        );
+        showToast(`${name} added from photo!`);
+      });
+    });
+
     // Resize room modal
     document.getElementById('resizeRoomBtn').addEventListener('click', () => {
       if (!currentProject) return;
@@ -711,6 +744,9 @@ window.FitCheckApp = (() => {
   function init() {
     cacheElements();
     applyTheme(Storage.getTheme());
+    if (window.FitCheckPhotoMeasure) {
+      window.FitCheckPhotoMeasure.init();
+    }
     Editor.init(
       document.getElementById('roomCanvas'),
       document.getElementById('canvasContainer'),

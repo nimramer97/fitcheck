@@ -34,9 +34,10 @@ window.FitCheckEditor = (() => {
       render();
     });
 
-    canvas.addEventListener('mousedown', handleMouseDown);
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
+    canvas.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerUp);
 
     // Support HTML5 drag-and-drop from the furniture sidebar
     canvas.addEventListener('dragover', (e) => e.preventDefault());
@@ -132,18 +133,25 @@ window.FitCheckEditor = (() => {
 
   function findItemAt(xCm, yCm) {
     if (!state.project) return null;
+    const hitPadCm = Math.max(2, 6 / (metrics.scale || 1));
     for (let i = state.project.items.length - 1; i >= 0; i--) {
       const item = state.project.items[i];
       const box = Analysis.getEffectiveBox(item);
-      if (xCm >= box.x && xCm <= box.right && yCm >= box.y && yCm <= box.bottom) {
+      if (
+        xCm >= box.x - hitPadCm &&
+        xCm <= box.right + hitPadCm &&
+        yCm >= box.y - hitPadCm &&
+        yCm <= box.bottom + hitPadCm
+      ) {
         return item;
       }
     }
     return null;
   }
 
-  function handleMouseDown(e) {
+  function handlePointerDown(e) {
     if (!state.project) return;
+    if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
     const pt = screenToCm(e.clientX, e.clientY);
     const hit = findItemAt(pt.xCm, pt.yCm);
 
@@ -151,11 +159,15 @@ window.FitCheckEditor = (() => {
       state.selectedId = hit.instanceId;
       dragState = {
         item: hit,
+        pointerId: e.pointerId,
         startMouseCm: pt,
         origXCm: hit.xCm,
         origYCm: hit.yCm,
         moved: false,
       };
+      if (canvas.setPointerCapture && e.pointerId !== undefined) {
+        try { canvas.setPointerCapture(e.pointerId); } catch {}
+      }
       canvas.style.cursor = 'grabbing';
     } else {
       state.selectedId = null;
@@ -165,9 +177,16 @@ window.FitCheckEditor = (() => {
     if (state.onUpdate) state.onUpdate(state);
   }
 
-  function handleMouseMove(e) {
-    if (!dragState || !state.project) return;
+  function handlePointerMove(e) {
+    if (!state.project) return;
     const pt = screenToCm(e.clientX, e.clientY);
+
+    if (!dragState) {
+      const hover = findItemAt(pt.xCm, pt.yCm);
+      canvas.style.cursor = hover ? 'grab' : 'default';
+      return;
+    }
+
     const dx = pt.xCm - dragState.startMouseCm.xCm;
     const dy = pt.yCm - dragState.startMouseCm.yCm;
 
@@ -186,8 +205,12 @@ window.FitCheckEditor = (() => {
     recomputeAndRender();
   }
 
-  function handleMouseUp() {
-    if (dragState && dragState.moved && state.onUpdate) {
+  function handlePointerUp(e) {
+    if (!dragState) return;
+    if (canvas.releasePointerCapture && dragState.pointerId !== undefined) {
+      try { canvas.releasePointerCapture(dragState.pointerId); } catch {}
+    }
+    if (dragState.moved && state.onUpdate) {
       state.onUpdate(state, { commitHistory: true });
     }
     dragState = null;

@@ -186,6 +186,7 @@
           <div id="createRoomError" class="form-error full" hidden></div>
 
           <div class="form-actions full">
+            <button id="measureRoomPhotoBtn" class="btn btn-secondary" type="button">Measure from Photo</button>
             <button id="cancelCreateBtn" class="btn btn-secondary" type="button">Cancel</button>
             <button class="btn btn-primary" type="submit">Create &amp; Open Editor</button>
           </div>
@@ -245,7 +246,10 @@
       <aside class="sidebar sidebar-left">
         <div class="sidebar-header">
           <h3>Furniture Library</h3>
-          <button id="openCustomFurnitureBtn" class="btn btn-ghost btn-xs" type="button">+ Custom</button>
+          <div class="toolbar-group">
+            <button id="measureFurnPhotoBtn" class="btn btn-ghost btn-xs" type="button" title="Measure from Photo">Photo</button>
+            <button id="openCustomFurnitureBtn" class="btn btn-ghost btn-xs" type="button">+ Custom</button>
+          </div>
         </div>
         <input id="furnitureSearchInput" class="search-input" type="search" placeholder="Search furniture..." />
         <div id="categoryTabs" class="category-tabs"></div>
@@ -389,6 +393,76 @@
     </div>
   </div>
 
+  <!-- MODAL: Photo Measurement -->
+  <div id="photoMeasureModal" class="modal-backdrop" hidden>
+    <div class="modal-card modal-wide">
+      <h3 id="photoMeasureTitle">Measure from Photograph</h3>
+
+      <div class="pm-toolbar">
+        <input id="photoFileInput" type="file" accept="image/*" />
+        <div class="pm-steps">
+          <button id="pmStepCalibBtn" class="cat-tab active" type="button">1. Reference</button>
+          <button id="pmStepLengthBtn" class="cat-tab" type="button">2. Length</button>
+          <button id="pmStepWidthBtn" class="cat-tab" type="button">3. Width</button>
+          <button id="pmClearLinesBtn" class="btn btn-ghost btn-xs" type="button">Clear Lines</button>
+        </div>
+      </div>
+
+      <p id="pmStepHint" class="pm-hint">
+        Step 1: Drag a line across a known object in the photo (e.g., a door = 90 cm or 3 ft) and enter its size below.
+      </p>
+
+      <div class="pm-canvas-wrap">
+        <canvas id="photoMeasureCanvas" width="720" height="360"></canvas>
+        <div id="photoCanvasPlaceholder" class="pm-placeholder">
+          Upload a photograph of your room or furniture to measure it in 2D.
+        </div>
+      </div>
+
+      <div class="pm-controls-grid">
+        <div class="form-group">
+          <label for="pmRefValueInput">Known Reference Size</label>
+          <input id="pmRefValueInput" type="number" step="0.1" min="0.1" value="3" />
+        </div>
+        <div class="form-group">
+          <label for="pmRefUnitSelect">Unit</label>
+          <select id="pmRefUnitSelect">
+            <option value="ft">Feet (ft)</option>
+            <option value="cm">Centimetres (cm)</option>
+            <option value="m">Metres (m)</option>
+            <option value="in">Inches (in)</option>
+          </select>
+        </div>
+        <div id="pmFurnitureFields" class="pm-controls-grid" style="grid-column: span 2; margin-bottom: 0;" hidden>
+          <div class="form-group">
+            <label for="pmFurnNameInput">Item Name</label>
+            <input id="pmFurnNameInput" type="text" placeholder="e.g., Washing Machine" value="Measured Item" />
+          </div>
+          <div class="form-group">
+            <label for="pmFurnCategorySelect">Category</label>
+            <select id="pmFurnCategorySelect">
+              <option value="Bedroom">Bedroom</option>
+              <option value="Living Room">Living Room</option>
+              <option value="Office">Office</option>
+              <option value="Dining">Dining</option>
+              <option value="Other" selected>Other</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="pm-results">
+        <div>Measured Length: <strong id="pmResultLength">—</strong></div>
+        <div>Measured Width: <strong id="pmResultWidth">—</strong></div>
+      </div>
+
+      <div class="form-actions">
+        <button id="pmCloseBtn" class="btn btn-secondary" type="button">Cancel</button>
+        <button id="pmApplyBtn" class="btn btn-primary" type="button" disabled>Apply Dimensions</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast" hidden></div>
 
   <script src="js/units.js"></script>
@@ -396,6 +470,7 @@
   <script src="js/fit-analysis.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/export.js"></script>
+  <script src="js/photo-measure.js"></script>
   <script src="js/editor.js"></script>
   <script src="js/app.js"></script>
 </body>
