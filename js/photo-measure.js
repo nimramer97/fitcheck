@@ -201,30 +201,46 @@ window.FitCheckPhotoMeasure = (() => {
 
   function close() {
     els.modal.hidden = true;
+    img = null;
+    box = null;
+    if (ctx && canvas) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    if (els.placeholder) {
+      els.placeholder.hidden = false;
+    }
   }
 
   function handleImageFile(e) {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const loaded = new Image();
-      loaded.onload = () => {
-        img = loaded;
-        // Auto-place an initial box covering 60% of the photo so user gets instant dimensions
-        box = {
-          x1: img.width * 0.2,
-          y1: img.height * 0.2,
-          x2: img.width * 0.8,
-          y2: img.height * 0.8,
-        };
-        els.placeholder.hidden = true;
-        render();
-        updateReadout();
+    const objectUrl = URL.createObjectURL(file);
+    const loaded = new Image();
+    loaded.onload = () => {
+      // Downscale large phone photos to max 1000px to keep memory & rendering fast
+      const maxDim = 1000;
+      const scale = Math.min(1, maxDim / Math.max(loaded.width, loaded.height));
+      const targetW = Math.max(1, Math.round(loaded.width * scale));
+      const targetH = Math.max(1, Math.round(loaded.height * scale));
+      const off = document.createElement('canvas');
+      off.width = targetW;
+      off.height = targetH;
+      off.getContext('2d').drawImage(loaded, 0, 0, targetW, targetH);
+      URL.revokeObjectURL(objectUrl);
+
+      img = off;
+      // Auto-place an initial box covering 60% of the photo so user gets instant dimensions
+      box = {
+        x1: img.width * 0.2,
+        y1: img.height * 0.2,
+        x2: img.width * 0.8,
+        y2: img.height * 0.8,
       };
-      loaded.src = ev.target.result;
+      els.placeholder.hidden = true;
+      render();
+      updateReadout();
     };
-    reader.readAsDataURL(file);
+    loaded.src = objectUrl;
     e.target.value = '';
   }
 

@@ -199,6 +199,9 @@ window.FitCheckApp = (() => {
     const snapshot = JSON.stringify(currentProject);
     history = history.slice(0, historyIndex + 1);
     history.push(snapshot);
+    if (history.length > 30) {
+      history.shift();
+    }
     historyIndex = history.length - 1;
     updateHistoryButtons();
   }

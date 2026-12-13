@@ -21,6 +21,7 @@ window.FitCheckEditor = (() => {
 
   let dragState = null;
   let metrics = { scale: 1, offsetX: 40, offsetY: 40 };
+  let rafPending = false;
 
   function init(canvasEl, containerEl, onUpdateCallback) {
     canvas = canvasEl;
@@ -47,7 +48,7 @@ window.FitCheckEditor = (() => {
   function resizeCanvas() {
     if (!container || !canvas) return;
     const rect = container.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = Math.max(320, rect.width);
     const h = Math.max(300, rect.height);
     canvas.width = w * dpr;
@@ -202,7 +203,13 @@ window.FitCheckEditor = (() => {
     dragState.item.xCm = Number(nextX.toFixed(1));
     dragState.item.yCm = Number(nextY.toFixed(1));
     dragState.moved = true;
-    recomputeAndRender();
+    if (!rafPending) {
+      rafPending = true;
+      requestAnimationFrame(() => {
+        rafPending = false;
+        recomputeAndRender();
+      });
+    }
   }
 
   function handlePointerUp(e) {
@@ -290,11 +297,8 @@ window.FitCheckEditor = (() => {
     const { scale, offsetX, offsetY, roomPxW, roomPxH, viewW, viewH } = metrics;
     ctx.clearRect(0, 0, viewW, viewH);
 
-    // Room floor
+    // Room floor (fast flat fill without expensive mobile shadowBlur)
     ctx.save();
-    ctx.shadowColor = 'rgba(58, 38, 34, 0.16)';
-    ctx.shadowBlur = 16;
-    ctx.shadowOffsetY = 4;
     ctx.fillStyle = state.project.floorColor || '#FAF3EC';
     ctx.fillRect(offsetX, offsetY, roomPxW, roomPxH);
     ctx.restore();
