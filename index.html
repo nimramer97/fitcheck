@@ -157,12 +157,12 @@
 
           <div class="form-group">
             <label for="roomLengthInput">Room Length (<span class="unit-label">ft</span>)</label>
-            <input id="roomLengthInput" type="number" step="0.1" min="1" max="10000" value="12" required />
+            <input id="roomLengthInput" type="number" step="any" min="0.1" max="10000" value="12" required />
           </div>
 
           <div class="form-group">
             <label for="roomWidthInput">Room Width (<span class="unit-label">ft</span>)</label>
-            <input id="roomWidthInput" type="number" step="0.1" min="1" max="10000" value="10" required />
+            <input id="roomWidthInput" type="number" step="any" min="0.1" max="10000" value="10" required />
           </div>
 
           <div class="form-group">
@@ -279,16 +279,16 @@
             </div>
             <div class="prop-grid">
               <label>Length (<span class="unit-label">ft</span>)
-                <input id="propLengthInput" type="number" step="0.1" min="0.1" />
+                <input id="propLengthInput" type="number" step="any" min="0.1" />
               </label>
               <label>Width (<span class="unit-label">ft</span>)
-                <input id="propWidthInput" type="number" step="0.1" min="0.1" />
+                <input id="propWidthInput" type="number" step="any" min="0.1" />
               </label>
               <label>X Pos (<span class="unit-label">ft</span>)
-                <input id="propXInput" type="number" step="0.1" />
+                <input id="propXInput" type="number" step="any" />
               </label>
               <label>Y Pos (<span class="unit-label">ft</span>)
-                <input id="propYInput" type="number" step="0.1" />
+                <input id="propYInput" type="number" step="any" />
               </label>
             </div>
             <div class="prop-actions">
@@ -380,11 +380,11 @@
       <form id="resizeRoomForm" class="form-grid">
         <div class="form-group">
           <label for="resizeLengthInput">Length (<span class="unit-label">ft</span>)</label>
-          <input id="resizeLengthInput" type="number" step="0.1" min="1" required />
+          <input id="resizeLengthInput" type="number" step="any" min="0.1" required />
         </div>
         <div class="form-group">
           <label for="resizeWidthInput">Width (<span class="unit-label">ft</span>)</label>
-          <input id="resizeWidthInput" type="number" step="0.1" min="1" required />
+          <input id="resizeWidthInput" type="number" step="any" min="0.1" required />
         </div>
         <div class="form-actions full">
           <button id="closeResizeModalBtn" class="btn btn-secondary" type="button">Cancel</button>
