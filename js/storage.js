@@ -4,6 +4,7 @@
  */
 window.FitCheckStorage = (() => {
   const PROJECTS_PREFIX = 'fitcheck_projects_v1_';
+  const INIT_PREFIX = 'fitcheck_init_v1_';
   const USERS_KEY = 'fitcheck_users_v1';
   const SESSION_KEY = 'fitcheck_session_v1';
   const THEME_KEY = 'fitcheck_theme_v1';
@@ -87,16 +88,23 @@ window.FitCheckStorage = (() => {
 
   function loadProjects() {
     try {
+      const owner = getActiveOwnerKey();
       const raw = localStorage.getItem(getProjectsStorageKey());
-      if (!raw) {
+      const wasInitialized = localStorage.getItem(`${INIT_PREFIX}${owner}`) === '1';
+
+      if (raw === null) {
+        if (wasInitialized) return [];
         const initial = [createDemoProject()];
+        localStorage.setItem(`${INIT_PREFIX}${owner}`, '1');
         saveProjects(initial);
         return initial;
       }
+
+      localStorage.setItem(`${INIT_PREFIX}${owner}`, '1');
       const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : [createDemoProject()];
+      return Array.isArray(parsed) ? parsed : [];
     } catch {
-      return [createDemoProject()];
+      return [];
     }
   }
 
